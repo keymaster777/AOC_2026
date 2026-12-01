@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+# Run an Advent of Code solution through irb with its puzzle input.
+#
+# Usage: ./aoc <day> <part> [ext]
+#   ./aoc day1 pt1          -> day_1/pt_1.rb      with day_1/pt_1_input.txt
+#   ./aoc day2 pt2 csv      -> day_2/pt_2.rb      with day_2/pt_2_input.csv
+#   ./aoc day1 pt1_golf     -> day_1/pt_1_golf.rb with day_1/pt_1_input.txt
+#
+# Day accepts day1 / day_1 / 1. Part accepts pt1 / pt_1 / p1 / 1, with an
+# optional suffix (e.g. pt2_golf). If pt_N_input.<ext> doesn't exist, the
+# part 1 input is used instead. The extension defaults to txt.
+set -euo pipefail
+
+usage() {
+  echo "usage: $0 <day> <part> [ext]   e.g. $0 day1 pt2 txt" >&2
+  exit 1
+}
+
+[[ $# -lt 2 || $# -gt 3 ]] && usage
+
+root="$(cd "$(dirname "$0")" && pwd)"
+
+# Normalise day: day1 / day_1 / 1 -> 1
+day="${1#day}"
+day="${day#_}"
+[[ "$day" =~ ^[0-9]+$ ]] || { echo "bad day: $1" >&2; usage; }
+
+# Normalise part: pt1 / pt_1 / p1 / 1 (+ optional _suffix) -> num + suffix
+if [[ "$2" =~ ^(pt|p)?_?([0-9]+)(_.+)?$ ]]; then
+  part="${BASH_REMATCH[2]}"
+  suffix="${BASH_REMATCH[3]:-}"
+else
+  echo "bad part: $2" >&2
+  usage
+fi
+
+ext="${3:-txt}"
+ext="${ext#.}"
+
+dir="$root/day_$day"
+script="$dir/pt_${part}${suffix}.rb"
+input="$dir/pt_${part}_input.$ext"
+
+[[ -d "$dir" ]]    || { echo "no such directory: $dir" >&2; exit 1; }
+[[ -f "$script" ]] || { echo "no such solution: $script" >&2; exit 1; }
+
+if [[ ! -f "$input" ]]; then
+  fallback="$dir/pt_1_input.$ext"
+  if [[ -f "$fallback" ]]; then
+    input="$fallback"
+  else
+    echo "no input found: ${input#$root/}$([[ $part != 1 ]] && echo " (or ${fallback#$root/})")" >&2
+    exit 1
+  fi
+fi
+
+echo "-> ${script#$root/} < ${input#$root/}" >&2
+cd "$dir"
+exec irb "$script" "$(cat "$input")"
